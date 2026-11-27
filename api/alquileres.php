@@ -565,15 +565,19 @@ try {
             ]);
         }
 
-        http_response_code(400);
-        throw new Exception("Acción de administrador no válida.");
+        // Si no es una acción propia del administrador, se deja pasar
+        // para que pueda registrar un alquiler como lo hace un vendedor.
+        if ($accion !== '' && $accion !== 'registrar') {
+            http_response_code(400);
+            throw new Exception("Acción de administrador no válida.");
+        }
     }
 
     // =====================================================
-    // REGISTRAR ALQUILER (VENDEDOR)
+    // REGISTRAR ALQUILER (VENDEDOR Y ADMINISTRADOR)
     // =====================================================
 
-    if (($usuario['rol'] ?? null) !== 'vendedor') {
+    if (!in_array($usuario['rol'] ?? null, ['vendedor', 'administrador'], true)) {
         http_response_code(403);
         throw new Exception(
             "No tenés permisos para registrar alquileres."
