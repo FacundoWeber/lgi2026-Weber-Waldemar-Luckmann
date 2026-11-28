@@ -65,13 +65,12 @@ switch ($accion) {
         $telefono = $datos['telefono'] ?? '';
         $email = $datos['email'] ?? '';
         $activo = $datos['activo'] ?? 1;
-        $deuda = $datos['deuda'] ?? 0;
 
-        $sql = "INSERT INTO clientes (nombre, dni, telefono, email, activo, deuda)
-                VALUES (?, ?, ?, ?, ?, ?)";
+        $sql = "INSERT INTO clientes (nombre, dni, telefono, email, activo)
+                VALUES (?, ?, ?, ?, ?)";
 
         $stmt = $conexion->prepare($sql);
-        $stmt->bind_param("ssssii", $nombre, $dni, $telefono, $email, $activo, $deuda);
+        $stmt->bind_param("ssssi", $nombre, $dni, $telefono, $email, $activo);
 
         if ($stmt->execute()) {
             echo json_encode(["mensaje" => "Cliente agregado correctamente"]);
@@ -93,14 +92,13 @@ switch ($accion) {
         $telefono = $datos['telefono'] ?? '';
         $email = $datos['email'] ?? '';
         $activo = $datos['activo'] ?? 1;
-        $deuda = $datos['deuda'] ?? 0;
 
         $sql = "UPDATE clientes
-                SET nombre = ?, dni = ?, telefono = ?, email = ?, activo = ?, deuda = ?
+                SET nombre = ?, dni = ?, telefono = ?, email = ?, activo = ?
                 WHERE id = ?";
 
         $stmt = $conexion->prepare($sql);
-        $stmt->bind_param("ssssiii", $nombre, $dni, $telefono, $email, $activo, $deuda, $id);
+        $stmt->bind_param("ssssii", $nombre, $dni, $telefono, $email, $activo, $id);
 
         if ($stmt->execute()) {
             echo json_encode(["mensaje" => "Cliente actualizado correctamente"]);

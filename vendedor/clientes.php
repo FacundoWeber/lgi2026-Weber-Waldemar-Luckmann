@@ -84,9 +84,6 @@ mostrarEncabezado('Clientes');
             <label>Activo:</label>
             <input type="number" id="activo" name="activo" min="0" max="1" value="1" required><br><br>
 
-            <label>Deuda:</label>
-            <input type="number" id="deuda" name="deuda" step="0.01" value="0" required><br><br>
-
             <button type="submit" id="btnAgregar" class="btnAgregar">
                 Agregar Cliente
             </button>

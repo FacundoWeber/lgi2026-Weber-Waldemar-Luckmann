@@ -64,7 +64,7 @@ function mostrarClientes(clientes) {
 }
 
 // AGREGAR CLIENTES
-async function agregarCliente(nombre, dni, telefono, email, activo, deuda) {
+async function agregarCliente(nombre, dni, telefono, email, activo) {
     try {
         const respuesta = await fetch(API, {
             method: 'POST',
@@ -78,7 +78,6 @@ async function agregarCliente(nombre, dni, telefono, email, activo, deuda) {
                 telefono,
                 email,
                 activo,
-                deuda
             })
         });
 
@@ -105,15 +104,14 @@ formulario.addEventListener('submit', async function(e) {
     const telefono = document.querySelector('#telefono').value;
     const email = document.querySelector('#email').value;
     const activo = document.querySelector('#activo').value;
-    const deuda = document.querySelector('#deuda').value;
 
-    await agregarCliente(nombre, dni, telefono, email, activo, deuda);
+    await agregarCliente(nombre, dni, telefono, email, activo);
 
     formulario.reset();
 });
 
 // ACTUALIZAR CLIENTES
-async function actualizarCliente(id, nombre, dni, telefono, email, activo, deuda) {
+async function actualizarCliente(id, nombre, dni, telefono, email, activo) {
     try {
         const respuesta = await fetch(API, {
             method: 'POST',
@@ -127,8 +125,7 @@ async function actualizarCliente(id, nombre, dni, telefono, email, activo, deuda
                 dni,
                 telefono,
                 email,
-                activo,
-                deuda
+                activo
             })
         });
 
@@ -154,14 +151,13 @@ btnActualizar.addEventListener('click', async function() {
     const telefono = document.querySelector('#telefono').value;
     const email = document.querySelector('#email').value;
     const activo = document.querySelector('#activo').value;
-    const deuda = document.querySelector('#deuda').value;
 
     if (!id) {
         alert('Primero seleccioná un cliente.');
         return;
     }
 
-    await actualizarCliente(id, nombre, dni, telefono, email, activo, deuda);
+    await actualizarCliente(id, nombre, dni, telefono, email, activo);
 
     formulario.reset();
 });
@@ -225,7 +221,6 @@ tabla.addEventListener('click', function(e) {
         document.querySelector('#telefono').value = celdas[3].textContent;
         document.querySelector('#email').value = celdas[4].textContent;
         document.querySelector('#activo').value = celdas[5].textContent;
-        document.querySelector('#deuda').value = celdas[6].textContent;
     }
 });
 ////ESTADO CLIENTES
