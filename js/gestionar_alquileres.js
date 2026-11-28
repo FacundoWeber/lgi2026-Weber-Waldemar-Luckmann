@@ -1,4 +1,3 @@
-
 document.addEventListener("DOMContentLoaded", () => {
 
     const tabla = document.getElementById("lista-alquileres");
@@ -21,6 +20,14 @@ document.addEventListener("DOMContentLoaded", () => {
     const btnAgregar = document.getElementById("btn-agregar-herramienta");
     const btnDesactivar = document.getElementById("btn-desactivar-alquiler");
     const btnCerrar = document.getElementById("btn-cerrar-modal");
+
+    const modalDetalle = document.getElementById("modal-detalle-alquiler");
+    const detalleTitulo = document.getElementById("detalle-titulo");
+    const detalleResumen = document.getElementById("detalle-resumen");
+    const detalleHerramientas = document.getElementById("detalle-herramientas");
+    const detalleTotal = document.getElementById("detalle-total");
+    const mensajeDetalle = document.getElementById("mensaje-detalle");
+    const btnCerrarDetalle = document.getElementById("btn-cerrar-detalle");
 
     let alquileres = [];
     let herramientasDisponibles = [];
@@ -181,6 +188,12 @@ document.addEventListener("DOMContentLoaded", () => {
                     <td>
                         <button
                             type="button"
+                            class="btn-detalle"
+                            data-id="${alquiler.id}">
+                            Ver detalle
+                        </button>
+                        <button
+                            type="button"
                             class="btn-editar"
                             data-id="${alquiler.id}">
                             Editar
@@ -206,6 +219,87 @@ document.addEventListener("DOMContentLoaded", () => {
         );
 
         mostrarAlquileres(resultados);
+    }
+
+    // =====================================================
+    // POPUP DE DETALLE (SOLO LECTURA)
+    // =====================================================
+
+    function diasEntre(inicio, fin) {
+
+        const desde = new Date(inicio + "T00:00:00");
+        const hasta = new Date(fin + "T00:00:00");
+
+        return Math.max(1, Math.round((hasta - desde) / (1000 * 60 * 60 * 24)));
+    }
+
+    async function abrirDetalle(id) {
+
+        const alquiler = alquileres.find(a => Number(a.id) === Number(id));
+
+        if (!alquiler) return;
+
+        const dias = diasEntre(alquiler.fecha_inicio, alquiler.fecha_fin);
+        const estado = String(alquiler.estado).toLowerCase();
+
+        detalleTitulo.textContent = `Detalle del alquiler #${alquiler.id}`;
+
+        detalleResumen.innerHTML = `
+            <div><dt>Cliente</dt><dd>${escaparHTML(alquiler.cliente)}</dd></div>
+            <div><dt>Vendedor</dt><dd>${escaparHTML(alquiler.vendedor)}</dd></div>
+            <div><dt>Fecha de inicio</dt><dd>${formatearFecha(alquiler.fecha_inicio)}</dd></div>
+            <div><dt>Fecha de devolución</dt><dd>${formatearFecha(alquiler.fecha_fin)}</dd></div>
+            <div><dt>Duración</dt><dd>${dias} ${dias === 1 ? "día" : "días"}</dd></div>
+            <div><dt>Estado</dt><dd>${escaparHTML(estado.charAt(0).toUpperCase() + estado.slice(1))}</dd></div>
+        `;
+
+        detalleHerramientas.innerHTML = `
+            <tr><td colspan="5">Cargando herramientas...</td></tr>
+        `;
+
+        detalleTotal.textContent = formatearPrecio(alquiler.total);
+
+        mostrarMensaje(mensajeDetalle, "");
+
+        modalDetalle.hidden = false;
+
+        try {
+
+            const datos = await solicitar(
+                `../api/alquileres.php?accion=detalle&id=${alquiler.id}`
+            );
+
+            if (datos.detalles.length === 0) {
+
+                detalleHerramientas.innerHTML = `
+                    <tr><td colspan="5">Este alquiler no tiene herramientas.</td></tr>
+                `;
+
+                return;
+            }
+
+            detalleHerramientas.innerHTML = datos.detalles.map(detalle => `
+                <tr>
+                    <td>${escaparHTML(detalle.nombre)}</td>
+                    <td>${detalle.cantidad}</td>
+                    <td>${formatearPrecio(detalle.precio_dia)}</td>
+                    <td>${dias}</td>
+                    <td>${formatearPrecio(detalle.subtotal)}</td>
+                </tr>
+            `).join("");
+
+        } catch (error) {
+
+            detalleHerramientas.innerHTML = "";
+            mostrarMensaje(mensajeDetalle, error.message);
+        }
+    }
+
+    function cerrarDetalle() {
+
+        modalDetalle.hidden = true;
+        detalleHerramientas.innerHTML = "";
+        mostrarMensaje(mensajeDetalle, "");
     }
 
     // =====================================================
@@ -538,10 +632,35 @@ document.addEventListener("DOMContentLoaded", () => {
 
     tabla.addEventListener("click", evento => {
 
+        const botonDetalle = evento.target.closest(".btn-detalle");
+
+        if (botonDetalle) {
+            abrirDetalle(Number(botonDetalle.dataset.id));
+            return;
+        }
+
         const boton = evento.target.closest(".btn-editar");
 
         if (boton) {
             abrirEdicion(Number(boton.dataset.id));
+        }
+    });
+
+    btnCerrarDetalle.addEventListener("click", cerrarDetalle);
+
+    // Cerrar el popup al hacer clic fuera de la ventana.
+    modalDetalle.addEventListener("click", evento => {
+
+        if (evento.target === modalDetalle) {
+            cerrarDetalle();
+        }
+    });
+
+    // Cerrar el popup con la tecla Escape.
+    document.addEventListener("keydown", evento => {
+
+        if (evento.key === "Escape" && !modalDetalle.hidden) {
+            cerrarDetalle();
         }
     });
 

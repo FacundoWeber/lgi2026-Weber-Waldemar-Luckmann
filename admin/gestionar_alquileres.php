@@ -68,6 +68,129 @@ mostrarEncabezado('Gestión de alquileres');
 
 </section>
 
+<!-- Estilos de los popups (van aquí para no depender de otro archivo) -->
+<style>
+.modal {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(15, 23, 42, 0.55);
+    overflow-y: auto;
+}
+
+/* Sin esto, display:flex le gana al atributo hidden. */
+.modal[hidden] {
+    display: none;
+}
+
+.modal-contenido {
+    width: min(560px, 100%);
+    max-height: 92vh;
+    overflow-y: auto;
+    padding: 24px;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 20px 50px #0004;
+}
+
+.modal-contenido h2 {
+    margin-top: 0;
+}
+
+/* --- Detalle de un alquiler --- */
+
+.modal-detalle {
+    width: min(720px, 100%);
+}
+
+.detalle-resumen {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 10px 20px;
+    margin: 0 0 18px;
+}
+
+.detalle-resumen dt {
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
+.detalle-resumen dd {
+    margin: 2px 0 0;
+}
+
+.detalle-tabla-contenedor {
+    overflow-x: auto;
+}
+
+.detalle-tabla {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.detalle-tabla th,
+.detalle-tabla td {
+    padding: 10px;
+    border-bottom: 1px solid #dbe3ec;
+    text-align: left;
+}
+
+.detalle-tabla th {
+    background: #f8fafc;
+}
+
+.detalle-total {
+    margin: 16px 0 0;
+    text-align: right;
+    font-size: 1.15rem;
+}
+</style>
+
+<!-- Popup con el detalle de un alquiler (solo lectura) -->
+<div id="modal-detalle-alquiler" class="modal" hidden>
+
+    <div class="modal-contenido modal-detalle" role="dialog" aria-modal="true" aria-labelledby="detalle-titulo">
+
+        <h2 id="detalle-titulo">Detalle del alquiler</h2>
+
+        <p id="mensaje-detalle" class="mensaje" role="status"></p>
+
+        <dl class="detalle-resumen" id="detalle-resumen"></dl>
+
+        <div class="detalle-tabla-contenedor">
+            <table class="detalle-tabla">
+                <thead>
+                    <tr>
+                        <th>Herramienta</th>
+                        <th>Cantidad</th>
+                        <th>Precio por día</th>
+                        <th>Días</th>
+                        <th>Subtotal</th>
+                    </tr>
+                </thead>
+                <tbody id="detalle-herramientas"></tbody>
+            </table>
+        </div>
+
+        <p class="detalle-total">
+            <strong>Total:</strong>
+            <span id="detalle-total">$0,00</span>
+        </p>
+
+        <div class="acciones-formulario">
+            <button type="button" id="btn-cerrar-detalle">Cerrar</button>
+        </div>
+
+    </div>
+
+</div>
+
 <!-- Modal para editar un alquiler -->
 <div id="modal-editar-alquiler" class="modal" hidden>
 
