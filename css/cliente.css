@@ -1,0 +1,60 @@
+/* Portal del cliente. */
+
+.tarjetas-cliente {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    max-width: 640px;
+}
+
+.lista-alquileres {
+    display: grid;
+    gap: 16px;
+    margin-top: 16px;
+}
+
+.alquiler-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.alquiler-cliente h2 {
+    margin: 0;
+    font-size: 1.1rem;
+}
+
+.alquiler-cliente ul {
+    margin: 10px 0;
+    padding-left: 20px;
+}
+
+.alquiler-total {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+}
+
+/* Colores de cada estado (se suman a .etiqueta de Style.css). */
+.estado-activo {
+    background: #dbeafe;
+    color: #1e40af;
+}
+
+.estado-devuelto,
+.estado-pagado {
+    background: #d1fae5;
+    color: #065f46;
+}
+
+.estado-cancelado {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.estado-pendiente {
+    background: #fef3c7;
+    color: #92400e;
+}
