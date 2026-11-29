@@ -41,8 +41,6 @@ $huboError = isset($_GET['error']);
         <button type="submit">Ingresar</button>
         <p id="mensaje" class="mensaje" role="alert"><?= $huboError ? 'No pudimos iniciar sesión. Revisá el usuario y la contraseña.' : '' ?></p>
     </form>
-
-    <p class="demo">Usuarios de prueba: <strong>admin / 1234</strong> · <strong>vendedor / 1234</strong></p>
 </main>
 <script src="<?= url('/js/login.js') ?>"></script>
 </body>

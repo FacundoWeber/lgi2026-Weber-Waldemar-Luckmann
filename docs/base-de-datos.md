@@ -34,8 +34,9 @@ Almacena la información de los clientes que realizan alquileres.
 | dni | VARCHAR(20) | Documento de identidad. |
 | telefono | VARCHAR(30) | Número de teléfono. |
 | email | VARCHAR(120) | Correo electrónico. |
+| usuario_id | INT | Usuario con el que el cliente entra al portal. Es opcional y único. |
 | activo | TINYINT(1) | Indica si el cliente está activo. |
-| deuda | DECIMAL(10,2) | Deuda actual del cliente. |
+| deuda | DECIMAL(10,2) | **Obsoleta.** El sistema ya no la usa: la deuda se calcula con los alquileres impagos (ver [Deuda del cliente](#deuda-del-cliente)). |
 
 ### 3. categorias
 
@@ -71,8 +72,9 @@ Almacena la información general de cada operación de alquiler.
 | vendedor_id | INT | Usuario responsable del alquiler. |
 | fecha_inicio | DATE | Fecha de inicio del alquiler. |
 | fecha_fin | DATE | Fecha de finalización del alquiler. |
-| estado | ENUM | Estado: pendiente, activo, devuelto o cancelado. |
+| estado | ENUM | Estado: pendiente, activo, devuelto o cancelado. En la base el valor por defecto es `pendiente`, pero el sistema registra los alquileres nuevos como `activo`. |
 | total | DECIMAL(10,2) | Importe total del alquiler. |
+| pagado | TINYINT(1) | Indica si el alquiler ya se cobró: `0` = todavía se debe, `1` = cobrado. Todo alquiler nuevo se crea con `0`. |
 | creado_en | TIMESTAMP | Fecha y hora de creación del registro. |
 
 ### 6. detalle_alquiler
@@ -92,6 +94,7 @@ Almacena las herramientas incluidas en cada alquiler, junto con sus cantidades y
 ## Relaciones entre tablas
 
 - **usuarios y alquileres:** un usuario puede registrar varios alquileres. Cada alquiler tiene un vendedor asociado.
+- **usuarios y clientes:** un cliente puede estar vinculado a un usuario con rol `cliente` (campo `usuario_id`) para entrar al portal. Un usuario solo puede estar vinculado a un cliente.
 - **clientes y alquileres:** un cliente puede tener varios alquileres. Cada alquiler pertenece a un cliente.
 - **categorias y herramientas:** una categoría puede contener varias herramientas. Una herramienta puede pertenecer a una categoría.
 - **alquileres y detalle_alquiler:** un alquiler puede contener varios detalles. Cada detalle pertenece a un alquiler.
@@ -103,8 +106,23 @@ Almacena las herramientas incluidas en cada alquiler, junto con sus cantidades y
 - Los nombres de usuario, DNI de clientes y nombres de categorías son únicos.
 - Las relaciones entre tablas se establecen mediante claves foráneas.
 - Las contraseñas se almacenan utilizando `password_hash()`.
-- Se utilizan restricciones para evitar valores negativos en precios, stock y deudas.
+- Se utilizan restricciones para evitar valores negativos en precios, stock y deudas, y para que la fecha de fin de un alquiler no sea anterior a la de inicio.
 - Los alquileres tienen cuatro estados posibles: pendiente, activo, devuelto y cancelado.
+- El estado del alquiler y el pago son independientes: `estado` indica en qué punto está el alquiler y `pagado` indica si se cobró.
+
+## Deuda del cliente
+
+La deuda **no se guarda ni se actualiza** en `clientes.deuda`. Se calcula cada vez que se necesita:
+
+```sql
+SELECT COALESCE(SUM(total), 0)
+FROM alquileres
+WHERE cliente_id = ?
+  AND estado <> 'cancelado'
+  AND pagado = 0;
+```
+
+"Registrar pago" solo cambia `pagado` a `1` y la deuda baja sola. Un alquiler `devuelto` sin cobrar sigue contando como deuda.
 
 ## Script SQL
 
