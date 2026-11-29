@@ -121,14 +121,23 @@ switch ($accion) {
         $stmt->close();
         break;
     ///BUSCAR CLIENTES
-
     case 'buscar':
 
         $letra = trim($_GET['letra'] ?? '');
 
-        $sql = "SELECT * FROM clientes
-                WHERE nombre LIKE CONCAT(?, '%')
-                ORDER BY id ASC";
+        $sql = "
+            SELECT 
+                c.*,
+                COALESCE(SUM(a.total), 0) AS deuda
+            FROM clientes c
+            LEFT JOIN alquileres a
+                ON a.cliente_id = c.id
+                AND a.estado <> 'cancelado'
+                AND a.pagado = 0
+            WHERE c.nombre LIKE CONCAT(?, '%')
+            GROUP BY c.id
+            ORDER BY c.id ASC
+        ";
 
         $stmt = $conexion->prepare($sql);
         $stmt->bind_param("s", $letra);
