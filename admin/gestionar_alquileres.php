@@ -30,6 +30,9 @@ mostrarEncabezado('Gestión de alquileres');
             <option value="">Todos los clientes</option>
         </select>
 
+        <!-- Deuda del cliente filtrado y cobro de alquileres (lo llena el JS) -->
+        <div id="panel-deuda" class="panel-deuda" hidden></div>
+
     </section>
 
     <section class="seccion-herramientas">
@@ -99,6 +102,34 @@ mostrarEncabezado('Gestión de alquileres');
 
 .modal-contenido h2 {
     margin-top: 0;
+}
+
+/* --- Deuda del cliente filtrado --- */
+
+.panel-deuda {
+    margin-top: 16px;
+    padding: 14px;
+    border: 1px solid #e0a800;
+    border-radius: 8px;
+    background: #fff8e1;
+}
+
+.panel-deuda.sin-deuda {
+    border-color: #43a047;
+    background: #e8f5e9;
+}
+
+.panel-deuda table {
+    width: 100%;
+    margin-top: 10px;
+    border-collapse: collapse;
+}
+
+.panel-deuda th,
+.panel-deuda td {
+    padding: 8px;
+    border-bottom: 1px solid #dbe3ec;
+    text-align: left;
 }
 
 /* --- Detalle de un alquiler --- */

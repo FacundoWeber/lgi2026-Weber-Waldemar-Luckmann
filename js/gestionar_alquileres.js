@@ -1,4 +1,3 @@
-
 document.addEventListener("DOMContentLoaded", () => {
 
     const tabla = document.getElementById("lista-alquileres");
@@ -8,6 +7,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const formulario = document.getElementById("form-editar-alquiler");
 
     const mensajeListado = document.getElementById("mensaje-listado");
+    const panelDeuda = document.getElementById("panel-deuda");
     const mensajeEdicion = document.getElementById("mensaje-edicion");
 
     const selectCliente = document.getElementById("editar-cliente");
@@ -153,6 +153,151 @@ document.addEventListener("DOMContentLoaded", () => {
         alquileres = datos.alquileres;
 
         filtrarPorCliente();
+    }
+
+    // =====================================================
+    // DEUDA DEL CLIENTE FILTRADO Y REGISTRO DE PAGOS
+    // =====================================================
+    // La deuda la calcula el servidor: alquileres no cancelados y sin
+    // cobrar. Incluye los "devueltos" sin cobrar, que no aparecen en el
+    // listado de arriba (solo muestra activos y pendientes).
+
+    async function cargarDeuda() {
+
+        const clienteId = filtroCliente.value;
+
+        panelDeuda.innerHTML = "";
+
+        if (!clienteId) {
+            panelDeuda.hidden = true;
+            return;
+        }
+
+        try {
+
+            const datos = await solicitar(
+                `../api/alquileres.php?accion=deuda&cliente_id=${encodeURIComponent(clienteId)}`
+            );
+
+            // El filtro pudo cambiar mientras esperaba la respuesta.
+            if (filtroCliente.value !== clienteId) return;
+
+            mostrarDeuda(datos);
+
+        } catch (error) {
+
+            console.error("Error al consultar la deuda:", error);
+
+            panelDeuda.hidden = false;
+            panelDeuda.classList.remove("sin-deuda");
+            panelDeuda.textContent = error.message;
+        }
+    }
+
+    function mostrarDeuda(datos) {
+
+        const deuda = Number(datos.deuda) || 0;
+        const impagos = datos.alquileres || [];
+
+        panelDeuda.hidden = false;
+
+        if (deuda <= 0) {
+
+            panelDeuda.classList.add("sin-deuda");
+            panelDeuda.innerHTML = "<strong>Sin deuda: puede alquilar.</strong>";
+
+            return;
+        }
+
+        panelDeuda.classList.remove("sin-deuda");
+
+        const filas = impagos.map(alquiler => {
+
+            const estado = String(alquiler.estado).toLowerCase();
+
+            return `
+                <tr>
+                    <td>#${alquiler.id}</td>
+                    <td>${formatearFecha(alquiler.fecha_inicio)} → ${formatearFecha(alquiler.fecha_fin)}</td>
+                    <td>${escaparHTML(estado.charAt(0).toUpperCase() + estado.slice(1))}</td>
+                    <td>${formatearPrecio(alquiler.total)}</td>
+                    <td>
+                        <button
+                            type="button"
+                            class="btn-pagar"
+                            data-id="${alquiler.id}"
+                            data-total="${escaparHTML(alquiler.total)}">
+                            Registrar pago
+                        </button>
+                    </td>
+                </tr>
+            `;
+
+        }).join("");
+
+        panelDeuda.innerHTML = `
+            <strong>
+                Deuda pendiente: ${formatearPrecio(deuda)}
+                (no puede alquilar hasta registrar el pago)
+            </strong>
+
+            <div style="overflow-x: auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Alquiler</th>
+                            <th>Fechas</th>
+                            <th>Estado</th>
+                            <th>Total</th>
+                            <th>Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody>${filas}</tbody>
+                </table>
+            </div>
+        `;
+    }
+
+    async function registrarPago(id, total, boton) {
+
+        if (!confirm(
+            `¿Registrar el pago del alquiler #${id} por ${formatearPrecio(total)}?`
+        )) {
+            return;
+        }
+
+        boton.disabled = true;
+
+        try {
+
+            const datos = await solicitar("../api/alquileres.php", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    accion: "registrar_pago",
+                    id: id
+                })
+            });
+
+            mostrarMensaje(
+                mensajeListado,
+                datos.mensaje || "Pago registrado correctamente."
+            );
+
+        } catch (error) {
+
+            console.error("Error al registrar el pago:", error);
+
+            mostrarMensaje(
+                mensajeListado,
+                error.message || "No se pudo registrar el pago."
+            );
+
+        } finally {
+
+            // Se vuelve a pedir al servidor: así siempre se ve el dato real.
+            cargarDeuda();
+        }
     }
 
     // =====================================================
@@ -636,6 +781,20 @@ document.addEventListener("DOMContentLoaded", () => {
     // =====================================================
 
     filtroCliente.addEventListener("change", filtrarPorCliente);
+    filtroCliente.addEventListener("change", cargarDeuda);
+
+    panelDeuda.addEventListener("click", evento => {
+
+        const boton = evento.target.closest(".btn-pagar");
+
+        if (boton) {
+            registrarPago(
+                Number(boton.dataset.id),
+                boton.dataset.total,
+                boton
+            );
+        }
+    });
 
     tabla.addEventListener("click", evento => {
 
