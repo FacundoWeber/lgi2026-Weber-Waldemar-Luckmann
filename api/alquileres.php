@@ -1,4 +1,3 @@
-
 <?php
 
 session_start();
@@ -52,11 +51,66 @@ try {
         return max(1, $inicio->diff($fin)->days);
     }
 
+    // La deuda NO se guarda en clientes: se calcula siempre con los
+    // alquileres que no están cancelados y todavía no se cobraron.
+    // (Devolver la herramienta no es pagar: "devuelto" sin cobrar sigue contando.)
+    function calcularDeuda($pdo, $clienteId) {
+
+        $consulta = $pdo->prepare("
+            SELECT COALESCE(SUM(total), 0)
+            FROM alquileres
+            WHERE cliente_id = ?
+            AND estado <> 'cancelado'
+            AND pagado = 0
+        ");
+
+        $consulta->execute([$clienteId]);
+
+        return (float)$consulta->fetchColumn();
+    }
+
     // =====================================================
     // CONSULTAS GET DEL ADMINISTRADOR
     // =====================================================
 
     if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+
+        $accion = $_GET['accion'] ?? '';
+
+        // -------------------------------------------------
+        // DEUDA DE UN CLIENTE (VENDEDOR Y ADMINISTRADOR)
+        // -------------------------------------------------
+
+        if ($accion === 'deuda') {
+
+            if (!in_array($usuario['rol'] ?? null, ['vendedor', 'administrador'], true)) {
+                http_response_code(403);
+                throw new Exception("No tenés permisos para consultar la deuda.");
+            }
+
+            $clienteId = (int)($_GET['cliente_id'] ?? 0);
+
+            if ($clienteId <= 0) {
+                throw new Exception("Cliente inválido.");
+            }
+
+            $consulta = $pdo->prepare("
+                SELECT id, fecha_inicio, fecha_fin, estado, total
+                FROM alquileres
+                WHERE cliente_id = ?
+                AND estado <> 'cancelado'
+                AND pagado = 0
+                ORDER BY fecha_inicio ASC, id ASC
+            ");
+
+            $consulta->execute([$clienteId]);
+
+            responderJSON([
+                "success" => true,
+                "deuda" => calcularDeuda($pdo, $clienteId),
+                "alquileres" => $consulta->fetchAll(PDO::FETCH_ASSOC)
+            ]);
+        }
 
         if (($usuario['rol'] ?? null) !== 'administrador') {
             http_response_code(403);
@@ -64,8 +118,6 @@ try {
                 "No tenés permisos para consultar los alquileres."
             );
         }
-
-        $accion = $_GET['accion'] ?? '';
 
         // -------------------------------------------------
         // LISTAR ALQUILERES
@@ -83,7 +135,8 @@ try {
                     a.fecha_fin,
                     COUNT(DISTINCT d.herramienta_id) AS herramientas,
                     a.total,
-                    a.estado
+                    a.estado,
+                    a.pagado
 
                 FROM alquileres a
 
@@ -206,6 +259,68 @@ try {
     }
 
     $accion = $datos['accion'] ?? '';
+
+    // =====================================================
+    // REGISTRAR PAGO (VENDEDOR Y ADMINISTRADOR)
+    // =====================================================
+    // La deuda baja a 0 cuando se registra el cobro, no cuando el
+    // alquiler pasa a "devuelto".
+
+    if ($accion === 'registrar_pago') {
+
+        if (!in_array($usuario['rol'] ?? null, ['vendedor', 'administrador'], true)) {
+            http_response_code(403);
+            throw new Exception("No tenés permisos para registrar pagos.");
+        }
+
+        $id = (int)($datos['id'] ?? 0);
+
+        if ($id <= 0) {
+            throw new Exception("ID de alquiler inválido.");
+        }
+
+        $pdo->beginTransaction();
+
+        $consulta = $pdo->prepare("
+            SELECT id, estado, pagado, total
+            FROM alquileres
+            WHERE id = ?
+            FOR UPDATE
+        ");
+
+        $consulta->execute([$id]);
+
+        $alquiler = $consulta->fetch(PDO::FETCH_ASSOC);
+
+        if (!$alquiler) {
+            throw new Exception("El alquiler no existe.");
+        }
+
+        if ($alquiler['estado'] === 'cancelado') {
+            throw new Exception("No se puede cobrar un alquiler cancelado.");
+        }
+
+        if ((int)$alquiler['pagado'] === 1) {
+            throw new Exception("Este alquiler ya está cobrado.");
+        }
+
+        $cobrar = $pdo->prepare("
+            UPDATE alquileres
+            SET pagado = 1
+            WHERE id = ?
+        ");
+
+        $cobrar->execute([$id]);
+
+        $pdo->commit();
+
+        responderJSON([
+            "success" => true,
+            "mensaje" => "Pago registrado correctamente.",
+            "message" => "Pago registrado correctamente.",
+            "total" => (float)$alquiler['total']
+        ]);
+    }
 
     // =====================================================
     // OPERACIONES DEL ADMINISTRADOR
@@ -622,9 +737,10 @@ try {
 
     // Verificar cliente.
     $consultaCliente = $pdo->prepare("
-        SELECT id, activo, deuda
+        SELECT id, activo
         FROM clientes
         WHERE id = ?
+        FOR UPDATE
     ");
 
     $consultaCliente->execute([$clienteId]);
@@ -640,8 +756,15 @@ try {
         throw new Exception("El cliente está inactivo y no puede alquilar.");
     }
 
-    if ((float) $clienteActual['deuda'] > 0) {
-        throw new Exception("El cliente tiene una deuda pendiente.");
+    // La deuda se calcula con los alquileres impagos, no con clientes.deuda.
+    $deudaActual = calcularDeuda($pdo, $clienteId);
+
+    if ($deudaActual > 0) {
+        throw new Exception(
+            "El cliente tiene una deuda pendiente de $ " .
+            number_format($deudaActual, 2, ',', '.') .
+            ". Registrá el pago antes de un nuevo alquiler."
+        );
     }
 
     // Consultar y validar herramientas.

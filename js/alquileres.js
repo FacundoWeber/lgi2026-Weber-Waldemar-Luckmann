@@ -15,12 +15,199 @@ document.addEventListener("DOMContentLoaded", () => {
     const API_URL = "../api/herramientas.php?accion=listar";
     const API_CLIENTES_URL = "../api/clientes.php?accion=listar";
     const API_ALQUILER_URL = "../api/alquileres.php";
+
+    // PANEL DE DEUDA (se crea desde acá, sin tocar el PHP de la página)
+    const panelDeuda = document.createElement("div");
+    panelDeuda.id = "panel-deuda";
+    panelDeuda.hidden = true;
+    panelDeuda.style.cssText =
+        "margin-top:18px;padding:14px;border:1px solid #e0a800;" +
+        "border-radius:8px;background:#fff8e1;";
+    selectCliente.closest(".campos-alquileres")
+        .insertAdjacentElement("afterend", panelDeuda);
     
 
     // VARIABLES
     let herramientasCache = [];
     let carritoAlquiler = {};
     let enviandoAlquiler = false;
+
+
+    // FORMATO DE DINERO
+    function dinero(valor) {
+        return "$ " + Number(valor).toLocaleString("es-AR", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+    }
+
+
+    // MOSTRAR LA DEUDA DEL CLIENTE SELECCIONADO
+    // La deuda la calcula el servidor: alquileres no cancelados y no cobrados.
+    async function cargarDeuda() {
+
+        const clienteId = selectCliente.value;
+
+        panelDeuda.textContent = "";
+
+        if (!clienteId) {
+            panelDeuda.hidden = true;
+            return;
+        }
+
+        try {
+
+            const respuesta = await fetch(
+                `${API_ALQUILER_URL}?accion=deuda&cliente_id=${encodeURIComponent(clienteId)}`
+            );
+
+            const resultado = await respuesta.json();
+
+            if (!respuesta.ok || !resultado.success) {
+                throw new Error(resultado.message || "No se pudo consultar la deuda.");
+            }
+
+            // El cliente pudo cambiar mientras esperaba la respuesta.
+            if (selectCliente.value !== clienteId) return;
+
+            renderizarDeuda(resultado);
+
+        } catch (error) {
+
+            console.error("Error al consultar la deuda:", error);
+
+            panelDeuda.hidden = false;
+            panelDeuda.textContent = error.message;
+        }
+    }
+
+
+    function renderizarDeuda(resultado) {
+
+        panelDeuda.textContent = "";
+
+        const deuda = Number(resultado.deuda) || 0;
+        const impagos = resultado.alquileres || [];
+
+        panelDeuda.hidden = false;
+
+        const titulo = document.createElement("strong");
+
+        if (deuda <= 0) {
+            titulo.textContent = "Sin deuda: puede alquilar.";
+            panelDeuda.style.background = "#e8f5e9";
+            panelDeuda.style.borderColor = "#43a047";
+            panelDeuda.appendChild(titulo);
+            return;
+        }
+
+        panelDeuda.style.background = "#fff8e1";
+        panelDeuda.style.borderColor = "#e0a800";
+
+        titulo.textContent =
+            "Deuda pendiente: " + dinero(deuda) +
+            " (no puede alquilar hasta registrar el pago)";
+        panelDeuda.appendChild(titulo);
+
+        const tabla = document.createElement("table");
+        tabla.className = "tabla-alquileres";
+
+        const cabecera = document.createElement("tr");
+
+        ["Alquiler", "Fechas", "Estado", "Total", "Acción"].forEach(texto => {
+            const th = document.createElement("th");
+            th.textContent = texto;
+            cabecera.appendChild(th);
+        });
+
+        const thead = document.createElement("thead");
+        thead.appendChild(cabecera);
+        tabla.appendChild(thead);
+
+        const tbody = document.createElement("tbody");
+
+        impagos.forEach(alquiler => {
+
+            const fila = document.createElement("tr");
+
+            const valores = [
+                "#" + alquiler.id,
+                alquiler.fecha_inicio + " → " + alquiler.fecha_fin,
+                alquiler.estado,
+                dinero(alquiler.total)
+            ];
+
+            valores.forEach(valor => {
+                const celda = document.createElement("td");
+                celda.textContent = valor;
+                fila.appendChild(celda);
+            });
+
+            const celdaAccion = document.createElement("td");
+            const boton = document.createElement("button");
+
+            boton.type = "button";
+            boton.textContent = "Registrar pago";
+            boton.addEventListener("click", () => {
+                registrarPago(alquiler, boton);
+            });
+
+            celdaAccion.appendChild(boton);
+            fila.appendChild(celdaAccion);
+            tbody.appendChild(fila);
+        });
+
+        tabla.appendChild(tbody);
+
+        const contenedor = document.createElement("div");
+        contenedor.className = "tabla-alquileres-contenedor";
+        contenedor.appendChild(tabla);
+        panelDeuda.appendChild(contenedor);
+    }
+
+
+    // REGISTRAR PAGO DE UN ALQUILER
+    async function registrarPago(alquiler, boton) {
+
+        if (!confirm(
+            "¿Registrar el pago del alquiler #" + alquiler.id +
+            " por " + dinero(alquiler.total) + "?"
+        )) {
+            return;
+        }
+
+        boton.disabled = true;
+
+        try {
+
+            const respuesta = await fetch(API_ALQUILER_URL, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    accion: "registrar_pago",
+                    id: Number(alquiler.id)
+                })
+            });
+
+            const resultado = await respuesta.json();
+
+            if (!respuesta.ok || !resultado.success) {
+                throw new Error(resultado.message || "No se pudo registrar el pago.");
+            }
+
+            alert("Pago registrado correctamente.");
+
+        } catch (error) {
+
+            console.error("Error al registrar el pago:", error);
+            alert(error.message || "Ocurrió un error al registrar el pago.");
+
+        } finally {
+
+            // Se vuelve a pedir al servidor: así siempre se ve el dato real.
+            cargarDeuda();
+        }
+    }
 
 
     // CARGAR CLIENTES
@@ -387,6 +574,7 @@ function cargarHerramientas() {
             // LIMPIAR FORMULARIO
             selectCliente.value = "";
             if (buscadorCliente) buscadorCliente.limpiar();
+            cargarDeuda();
             inputFechaInicio.value = "";
             inputFechaFin.value = "";
 
@@ -411,6 +599,9 @@ function cargarHerramientas() {
         }
 
     };
+
+
+    selectCliente.addEventListener("change", cargarDeuda);
 
 
     // INICIALIZAR
