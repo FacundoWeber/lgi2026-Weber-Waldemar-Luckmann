@@ -81,4 +81,4 @@ mostrarEncabezado('Alquileres', ['/css/alquileres.css']);
     </div>
 
 </section>
-<?php mostrarPie(['/js/alquileres.js']); ?>
+<?php mostrarPie(['/js/buscador_select.js', '/js/alquileres.js']); ?>

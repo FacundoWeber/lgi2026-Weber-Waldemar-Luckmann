@@ -6,6 +6,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const inputFechaInicio = document.getElementById("fecha_inicio");
     const inputFechaFin = document.getElementById("fecha_fin");
 
+    // Buscador de clientes encima de la lista.
+    const buscadorCliente = typeof agregarBuscadorSelect === "function"
+        ? agregarBuscadorSelect(selectCliente)
+        : null;
+
     // URL DE LAS API
     const API_URL = "../api/herramientas.php?accion=listar";
     const API_CLIENTES_URL = "../api/clientes.php?accion=listar";
@@ -381,6 +386,7 @@ function cargarHerramientas() {
 
             // LIMPIAR FORMULARIO
             selectCliente.value = "";
+            if (buscadorCliente) buscadorCliente.limpiar();
             inputFechaInicio.value = "";
             inputFechaFin.value = "";
 

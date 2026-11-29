@@ -272,6 +272,7 @@ mostrarEncabezado('Gestión de alquileres');
 
 </div>
 
+<script src="../js/buscador_select.js"></script>
 <script src="../js/gestionar_alquileres.js"></script>
 
 <?php

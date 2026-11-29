@@ -1,3 +1,4 @@
+
 document.addEventListener("DOMContentLoaded", () => {
 
     const tabla = document.getElementById("lista-alquileres");
@@ -31,6 +32,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let alquileres = [];
     let herramientasDisponibles = [];
+
+    // Buscador de clientes en el filtro y en el formulario de edición.
+    if (typeof agregarBuscadorSelect === "function") {
+        agregarBuscadorSelect(filtroCliente);
+        agregarBuscadorSelect(selectCliente);
+    }
 
     // =====================================================
     // FUNCIONES GENERALES
