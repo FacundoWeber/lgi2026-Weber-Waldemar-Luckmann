@@ -1,4 +1,3 @@
-
 document.addEventListener("DOMContentLoaded", () => {
 
     const tabla = document.getElementById("lista-alquileres");
@@ -8,6 +7,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const formulario = document.getElementById("form-editar-alquiler");
 
     const mensajeListado = document.getElementById("mensaje-listado");
+    const panelDeuda = document.getElementById("panel-deuda");
     const mensajeEdicion = document.getElementById("mensaje-edicion");
 
     const selectCliente = document.getElementById("editar-cliente");
@@ -22,8 +22,22 @@ document.addEventListener("DOMContentLoaded", () => {
     const btnDesactivar = document.getElementById("btn-desactivar-alquiler");
     const btnCerrar = document.getElementById("btn-cerrar-modal");
 
+    const modalDetalle = document.getElementById("modal-detalle-alquiler");
+    const detalleTitulo = document.getElementById("detalle-titulo");
+    const detalleResumen = document.getElementById("detalle-resumen");
+    const detalleHerramientas = document.getElementById("detalle-herramientas");
+    const detalleTotal = document.getElementById("detalle-total");
+    const mensajeDetalle = document.getElementById("mensaje-detalle");
+    const btnCerrarDetalle = document.getElementById("btn-cerrar-detalle");
+
     let alquileres = [];
     let herramientasDisponibles = [];
+
+    // Buscador de clientes en el filtro y en el formulario de edición.
+    if (typeof agregarBuscadorSelect === "function") {
+        agregarBuscadorSelect(filtroCliente);
+        agregarBuscadorSelect(selectCliente);
+    }
 
     // =====================================================
     // FUNCIONES GENERALES
@@ -142,6 +156,151 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // =====================================================
+    // DEUDA DEL CLIENTE FILTRADO Y REGISTRO DE PAGOS
+    // =====================================================
+    // La deuda la calcula el servidor: alquileres no cancelados y sin
+    // cobrar. Incluye los "devueltos" sin cobrar, que no aparecen en el
+    // listado de arriba (solo muestra activos y pendientes).
+
+    async function cargarDeuda() {
+
+        const clienteId = filtroCliente.value;
+
+        panelDeuda.innerHTML = "";
+
+        if (!clienteId) {
+            panelDeuda.hidden = true;
+            return;
+        }
+
+        try {
+
+            const datos = await solicitar(
+                `../api/alquileres.php?accion=deuda&cliente_id=${encodeURIComponent(clienteId)}`
+            );
+
+            // El filtro pudo cambiar mientras esperaba la respuesta.
+            if (filtroCliente.value !== clienteId) return;
+
+            mostrarDeuda(datos);
+
+        } catch (error) {
+
+            console.error("Error al consultar la deuda:", error);
+
+            panelDeuda.hidden = false;
+            panelDeuda.classList.remove("sin-deuda");
+            panelDeuda.textContent = error.message;
+        }
+    }
+
+    function mostrarDeuda(datos) {
+
+        const deuda = Number(datos.deuda) || 0;
+        const impagos = datos.alquileres || [];
+
+        panelDeuda.hidden = false;
+
+        if (deuda <= 0) {
+
+            panelDeuda.classList.add("sin-deuda");
+            panelDeuda.innerHTML = "<strong>Sin deuda: puede alquilar.</strong>";
+
+            return;
+        }
+
+        panelDeuda.classList.remove("sin-deuda");
+
+        const filas = impagos.map(alquiler => {
+
+            const estado = String(alquiler.estado).toLowerCase();
+
+            return `
+                <tr>
+                    <td>#${alquiler.id}</td>
+                    <td>${formatearFecha(alquiler.fecha_inicio)} → ${formatearFecha(alquiler.fecha_fin)}</td>
+                    <td>${escaparHTML(estado.charAt(0).toUpperCase() + estado.slice(1))}</td>
+                    <td>${formatearPrecio(alquiler.total)}</td>
+                    <td>
+                        <button
+                            type="button"
+                            class="btn-pagar"
+                            data-id="${alquiler.id}"
+                            data-total="${escaparHTML(alquiler.total)}">
+                            Registrar pago
+                        </button>
+                    </td>
+                </tr>
+            `;
+
+        }).join("");
+
+        panelDeuda.innerHTML = `
+            <strong>
+                Deuda pendiente: ${formatearPrecio(deuda)}
+                (no puede alquilar hasta registrar el pago)
+            </strong>
+
+            <div style="overflow-x: auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Alquiler</th>
+                            <th>Fechas</th>
+                            <th>Estado</th>
+                            <th>Total</th>
+                            <th>Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody>${filas}</tbody>
+                </table>
+            </div>
+        `;
+    }
+
+    async function registrarPago(id, total, boton) {
+
+        if (!confirm(
+            `¿Registrar el pago del alquiler #${id} por ${formatearPrecio(total)}?`
+        )) {
+            return;
+        }
+
+        boton.disabled = true;
+
+        try {
+
+            const datos = await solicitar("../api/alquileres.php", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    accion: "registrar_pago",
+                    id: id
+                })
+            });
+
+            mostrarMensaje(
+                mensajeListado,
+                datos.mensaje || "Pago registrado correctamente."
+            );
+
+        } catch (error) {
+
+            console.error("Error al registrar el pago:", error);
+
+            mostrarMensaje(
+                mensajeListado,
+                error.message || "No se pudo registrar el pago."
+            );
+
+        } finally {
+
+            // Se vuelve a pedir al servidor: así siempre se ve el dato real.
+            cargarDeuda();
+        }
+    }
+
+    // =====================================================
     // MOSTRAR ALQUILERES
     // =====================================================
 
@@ -181,6 +340,12 @@ document.addEventListener("DOMContentLoaded", () => {
                     <td>
                         <button
                             type="button"
+                            class="btn-detalle"
+                            data-id="${alquiler.id}">
+                            Ver detalle
+                        </button>
+                        <button
+                            type="button"
                             class="btn-editar"
                             data-id="${alquiler.id}">
                             Editar
@@ -206,6 +371,87 @@ document.addEventListener("DOMContentLoaded", () => {
         );
 
         mostrarAlquileres(resultados);
+    }
+
+    // =====================================================
+    // POPUP DE DETALLE (SOLO LECTURA)
+    // =====================================================
+
+    function diasEntre(inicio, fin) {
+
+        const desde = new Date(inicio + "T00:00:00");
+        const hasta = new Date(fin + "T00:00:00");
+
+        return Math.max(1, Math.round((hasta - desde) / (1000 * 60 * 60 * 24)));
+    }
+
+    async function abrirDetalle(id) {
+
+        const alquiler = alquileres.find(a => Number(a.id) === Number(id));
+
+        if (!alquiler) return;
+
+        const dias = diasEntre(alquiler.fecha_inicio, alquiler.fecha_fin);
+        const estado = String(alquiler.estado).toLowerCase();
+
+        detalleTitulo.textContent = `Detalle del alquiler #${alquiler.id}`;
+
+        detalleResumen.innerHTML = `
+            <div><dt>Cliente</dt><dd>${escaparHTML(alquiler.cliente)}</dd></div>
+            <div><dt>Vendedor</dt><dd>${escaparHTML(alquiler.vendedor)}</dd></div>
+            <div><dt>Fecha de inicio</dt><dd>${formatearFecha(alquiler.fecha_inicio)}</dd></div>
+            <div><dt>Fecha de devolución</dt><dd>${formatearFecha(alquiler.fecha_fin)}</dd></div>
+            <div><dt>Duración</dt><dd>${dias} ${dias === 1 ? "día" : "días"}</dd></div>
+            <div><dt>Estado</dt><dd>${escaparHTML(estado.charAt(0).toUpperCase() + estado.slice(1))}</dd></div>
+        `;
+
+        detalleHerramientas.innerHTML = `
+            <tr><td colspan="5">Cargando herramientas...</td></tr>
+        `;
+
+        detalleTotal.textContent = formatearPrecio(alquiler.total);
+
+        mostrarMensaje(mensajeDetalle, "");
+
+        modalDetalle.hidden = false;
+
+        try {
+
+            const datos = await solicitar(
+                `../api/alquileres.php?accion=detalle&id=${alquiler.id}`
+            );
+
+            if (datos.detalles.length === 0) {
+
+                detalleHerramientas.innerHTML = `
+                    <tr><td colspan="5">Este alquiler no tiene herramientas.</td></tr>
+                `;
+
+                return;
+            }
+
+            detalleHerramientas.innerHTML = datos.detalles.map(detalle => `
+                <tr>
+                    <td>${escaparHTML(detalle.nombre)}</td>
+                    <td>${detalle.cantidad}</td>
+                    <td>${formatearPrecio(detalle.precio_dia)}</td>
+                    <td>${dias}</td>
+                    <td>${formatearPrecio(detalle.subtotal)}</td>
+                </tr>
+            `).join("");
+
+        } catch (error) {
+
+            detalleHerramientas.innerHTML = "";
+            mostrarMensaje(mensajeDetalle, error.message);
+        }
+    }
+
+    function cerrarDetalle() {
+
+        modalDetalle.hidden = true;
+        detalleHerramientas.innerHTML = "";
+        mostrarMensaje(mensajeDetalle, "");
     }
 
     // =====================================================
@@ -535,13 +781,52 @@ document.addEventListener("DOMContentLoaded", () => {
     // =====================================================
 
     filtroCliente.addEventListener("change", filtrarPorCliente);
+    filtroCliente.addEventListener("change", cargarDeuda);
+
+    panelDeuda.addEventListener("click", evento => {
+
+        const boton = evento.target.closest(".btn-pagar");
+
+        if (boton) {
+            registrarPago(
+                Number(boton.dataset.id),
+                boton.dataset.total,
+                boton
+            );
+        }
+    });
 
     tabla.addEventListener("click", evento => {
+
+        const botonDetalle = evento.target.closest(".btn-detalle");
+
+        if (botonDetalle) {
+            abrirDetalle(Number(botonDetalle.dataset.id));
+            return;
+        }
 
         const boton = evento.target.closest(".btn-editar");
 
         if (boton) {
             abrirEdicion(Number(boton.dataset.id));
+        }
+    });
+
+    btnCerrarDetalle.addEventListener("click", cerrarDetalle);
+
+    // Cerrar el popup al hacer clic fuera de la ventana.
+    modalDetalle.addEventListener("click", evento => {
+
+        if (evento.target === modalDetalle) {
+            cerrarDetalle();
+        }
+    });
+
+    // Cerrar el popup con la tecla Escape.
+    document.addEventListener("keydown", evento => {
+
+        if (evento.key === "Escape" && !modalDetalle.hidden) {
+            cerrarDetalle();
         }
     });
 
