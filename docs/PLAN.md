@@ -37,7 +37,7 @@ Issue | Tarea | Responsable | Estado
  - Panel para los clientes | @JonaLuckmann | Hecho
  - Corregir errores detectados en Clientes | @Greensapo2612 | Hecho
 
-Release esperado v1.1.0
+Release v1.1.0
 
 ---
 

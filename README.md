@@ -74,7 +74,7 @@ La estructura de la base de datos y sus relaciones se encuentran documentadas en
 
 ## Versión actual
 
-v1.0.0 - MVP presentado.
+v1.1.0 - Correcciones y alcance original.
 
 Consultar [CHANGELOG.md](CHANGELOG.md) para conocer los cambios de cada versión.
 
