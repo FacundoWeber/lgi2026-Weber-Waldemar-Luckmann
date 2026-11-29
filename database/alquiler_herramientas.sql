@@ -44,13 +44,20 @@ CREATE TABLE usuarios (
 -- ----------------------------------------------------------------------------
 CREATE TABLE clientes (
     id INT AUTO_INCREMENT PRIMARY KEY,
+    usuario_id INT NULL,
     nombre VARCHAR(100) NOT NULL,
     dni VARCHAR(20) NOT NULL,
     telefono VARCHAR(30) NULL,
     email VARCHAR(120) NULL,
     activo TINYINT(1) NOT NULL DEFAULT 1,
+    -- Columna obsoleta: la deuda se calcula con los alquileres impagos.
+    -- Se deja por compatibilidad para no hacer otra migración.
     deuda DECIMAL(10, 2) NOT NULL DEFAULT 0,
     CONSTRAINT uq_clientes_dni UNIQUE (dni),
+    CONSTRAINT uq_clientes_usuario UNIQUE (usuario_id),
+    CONSTRAINT fk_clientes_usuario
+        FOREIGN KEY (usuario_id) REFERENCES usuarios (id)
+        ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT ck_clientes_deuda CHECK (deuda >= 0)
 ) ENGINE = InnoDB;
 
@@ -93,6 +100,8 @@ CREATE TABLE alquileres (
     fecha_fin DATE NOT NULL,
     estado ENUM('pendiente', 'activo', 'devuelto', 'cancelado') NOT NULL DEFAULT 'pendiente',
     total DECIMAL(10, 2) NOT NULL DEFAULT 0,
+    -- 0 = todavía no se cobró, 1 = ya se cobró.
+    pagado TINYINT(1) NOT NULL DEFAULT 0,
     creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_alquileres_cliente
         FOREIGN KEY (cliente_id) REFERENCES clientes (id)
@@ -130,38 +139,44 @@ CREATE TABLE detalle_alquiler (
 -- DATOS DE PRUEBA
 -- ============================================================================
 
--- Contraseña de ambos usuarios: 1234
+-- Contraseña de los usuarios de prueba: 1234
 -- Hash generado con password_hash('1234', PASSWORD_DEFAULT).
 INSERT INTO usuarios (id, nombre, usuario, contrasena, rol) VALUES
 (1, 'Administrador', 'admin', '$2y$10$GV0VMngf/M/3l2rvKa.6s.CWLjOR1Oto.EMfiIMDTxdBLXwp9oOGC', 'administrador'),
-(2, 'Vendedor de prueba', 'vendedor', '$2y$10$GV0VMngf/M/3l2rvKa.6s.CWLjOR1Oto.EMfiIMDTxdBLXwp9oOGC', 'vendedor');
+(2, 'Vendedor de prueba', 'vendedor', '$2y$10$GV0VMngf/M/3l2rvKa.6s.CWLjOR1Oto.EMfiIMDTxdBLXwp9oOGC', 'vendedor'),
+(3, 'María López', 'cliente', '$2y$10$GV0VMngf/M/3l2rvKa.6s.CWLjOR1Oto.EMfiIMDTxdBLXwp9oOGC', 'cliente');
 
-INSERT INTO clientes (id, nombre, dni, telefono, email, activo, deuda) VALUES
-(1, 'Juan Pérez', '30111222', '3764-111111', 'juan@example.com', 1, 0.00),
-(2, 'María López', '28999888', '3764-222222', 'maria@example.com', 1, 0.00),
-(3, 'Carlos Gómez', '25444555', '3764-333333', NULL, 0, 1500.00);
+-- El cliente 2 (María) tiene usuario para entrar al portal.
+INSERT INTO clientes (id, usuario_id, nombre, dni, telefono, email, activo, deuda) VALUES
+(1, NULL, 'Juan Pérez', '30111222', '3764-111111', 'juan@example.com', 1, 0.00),
+(2, 3, 'María López', '28999888', '3764-222222', 'maria@example.com', 1, 0.00),
+(3, NULL, 'Carlos Gómez', '25444555', '3764-333333', NULL, 0, 0.00);
 
 INSERT INTO categorias (id, nombre) VALUES
 (1, 'Herramientas eléctricas'),
 (2, 'Herramientas manuales'),
 (3, 'Jardinería');
 
+-- El stock es el disponible: al alquiler activo (2) ya se le descontaron
+-- la Amoladora y la Cortadora.
 INSERT INTO herramientas (id, categoria_id, nombre, precio_dia, stock, stock_minimo) VALUES
 (1, 1, 'Taladro', 4500.00, 5, 1),
-(2, 1, 'Amoladora', 3800.00, 3, 1),
+(2, 1, 'Amoladora', 3800.00, 2, 1),
 (3, 2, 'Martillo', 800.00, 10, 2),
-(4, 3, 'Cortadora de césped', 9000.00, 2, 1),
+(4, 3, 'Cortadora de césped', 9000.00, 1, 1),
 (5, 1, 'Lijadora', 2500.00, 4, 1);
 
--- Alquiler devuelto (2 días)
-INSERT INTO alquileres (id, cliente_id, vendedor_id, fecha_inicio, fecha_fin, estado, total) VALUES
-(1, 1, 2, '2026-11-01', '2026-11-03', 'devuelto', 12200.00),
-(2, 2, 2, '2026-11-10', '2026-11-12', 'activo', 25600.00),
-(3, 1, 2, '2026-11-05', '2026-11-06', 'cancelado', 2500.00);
+-- pagado: 1 = cobrado, 0 = todavía se debe.
+INSERT INTO alquileres (id, cliente_id, vendedor_id, fecha_inicio, fecha_fin, estado, total, pagado) VALUES
+(1, 1, 2, '2026-11-01', '2026-11-03', 'devuelto', 12200.00, 1),
+(2, 2, 2, '2026-11-10', '2026-11-12', 'activo', 25600.00, 0),
+(3, 1, 2, '2026-11-05', '2026-11-06', 'cancelado', 2500.00, 0),
+(4, 3, 2, '2026-11-07', '2026-11-08', 'devuelto', 4500.00, 0);
 
 INSERT INTO detalle_alquiler (alquiler_id, herramienta_id, cantidad, precio_dia, dias, subtotal) VALUES
 (1, 1, 1, 4500.00, 2, 9000.00),
 (1, 3, 2, 800.00, 2, 3200.00),
 (2, 2, 1, 3800.00, 2, 7600.00),
 (2, 4, 1, 9000.00, 2, 18000.00),
-(3, 5, 1, 2500.00, 1, 2500.00);
+(3, 5, 1, 2500.00, 1, 2500.00),
+(4, 1, 1, 4500.00, 1, 4500.00);
